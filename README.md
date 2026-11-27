@@ -122,7 +122,107 @@ npm test -- --watchAll=false
 ### Installation
 ```bash
 # Clone the repository
-git clone https://github.com/SEU-USUARIO/cinema-finder-datacom.git
+git clone https://github.com/Atauan/cinema-finder-datacom.git
+
+# Navigate into the project directory
+cd cinema-finder-datacom
+
+# Install project dependencies
+npm install
+```
+
+### Running Locally
+```bash
+npm start
+```
+The application will launch on [http://localhost:3000](http://localhost:3000).
+
+### Running Tests
+```bash
+npm test
+```
+
+---
+
+## 🔍 Task 2: Root Cause Analysis & Bug Fix
+
+### 1. Incident Description
+Users reported that clicking the location icon next to any cinema in the sidebar failed to navigate the map, displaying the snackbar error:
+> *"Unexpected error while attempting map navigation"*
+
+### 2. Root Cause Analysis (RCA)
+The application defaults to **MapLibre GL** (`src/components/Map/index.jsx`).
+
+A subtle discrepancy exists between mapping library coordinate specifications:
+* **Leaflet:** Follows `[latitude, longitude]` ($[-90, 90], [-180, 180]$).
+* **MapLibre GL / Mapbox (GeoJSON Standard):** Follows Cartesian `[longitude, latitude]` ($[x, y]$).
+
+In `src/components/Map/MaplibreMap.jsx`, the event listener handled `map.snapTo` as follows:
+
+```javascript
+// ❌ INCORRECT (Original Code):
+map.flyTo({
+  center: [lat, lng], // Passed latitude as X and longitude as Y
+  zoom: 14,
+});
+```
+
+Because Australian cinemas have coordinates such as Lat: `-33.8688` and Lng: `+151.2093`:
+1. MapLibre interpreted the longitude value (`151.2093`) as **latitude**.
+2. Since physical latitudes are strictly bounded between $-90^\circ$ and $+90^\circ$, MapLibre threw a coordinate range exception.
+3. The surrounding `try...catch` block captured the error and triggered the error notification.
+
+### 3. The Resolution
+Inverted the coordinate array passed to `map.flyTo` to strictly conform to MapLibre's `LngLatLike` definition:
+
+```diff
+--- a/src/components/Map/MaplibreMap.jsx
++++ b/src/components/Map/MaplibreMap.jsx
+@@ -32,3 +32,3 @@
+       map.flyTo({
+-        center: [lat, lng],
++        center: [lng, lat],
+         zoom: 14,
+       });
+```
+
+---
+
+## 🧪 Automated Testing & Regression Prevention
+
+To ensure long-term stability and prevent regressions:
+* **Regression Test (`src/components/Map/MaplibreMap.test.jsx`):** Simulates the `map.snapTo` custom event with real Australian coordinates and asserts that `flyTo` is invoked with `[longitude, latitude]`.
+* **Data Integrity Tests (`src/data/*.test.js`):** Validates counts, franchise attribution, and country code breakdowns.
+* **App Layout Smoke Test (`src/App.test.js`):** Confirms main application mounting.
+
+Run the test suite with:
+```bash
+npm test -- --watchAll=false
+```
+
+---
+
+## 🛠 Tech Stack & Architecture
+
+* **Frontend:** React 18 (Create React App), React Router v5
+* **UI Components & Styling:** Material-UI (MUI v5), Emotion, React Icons
+* **Mapping Engines:** MapLibre GL JS (`react-map-gl`), Leaflet (`react-leaflet`)
+* **GIS Utilities:** Turf.js (`@turf/distance`, `@turf/helpers`)
+* **Code Splitting:** `@loadable/component`
+* **Testing:** Jest, React Testing Library, `@testing-library/jest-dom`
+
+---
+
+## 🚀 Getting Started Locally
+
+### Prerequisites
+* [Node.js](https://nodejs.org/) (v16+ recommended)
+* `npm` or `yarn`
+
+### Installation
+```bash
+# Clone the repository
+git clone https://github.com/Atauan/cinema-finder-datacom.git
 
 # Navigate into the project directory
 cd cinema-finder-datacom
